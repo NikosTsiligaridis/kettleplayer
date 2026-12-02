@@ -1,0 +1,142 @@
+# Flatpak manifest for KettlePlayer.
+# Local build (from the repo root):
+#   flatpak run org.flatpak.Builder --user --install --force-clean build-flatpak \
+#       packaging/flatpak/io.github.NikosTsiligaridis.KettlePlayer.yml
+app-id: io.github.NikosTsiligaridis.KettlePlayer
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: kettleplayer
+rename-icon: kettleplayer
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  # GPU: OpenGL rendering, VA-API, and NVDEC/Vulkan on NVIDIA (needs /dev/nvidia*).
+  - --device=all
+  # Subtitle download (OpenSubtitles), Whisper model download, network streams.
+  - --share=network
+  # A media player: open files anywhere, save subtitles next to the video, save playlists.
+  - --filesystem=host
+  # Keep the screen awake while playing; tray icon; media keys / desktop media widgets.
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.mpris.MediaPlayer2.kettleplayer
+  # "When playlist ends: sleep / shut down" (asks through polkit).
+  - --system-talk-name=org.freedesktop.login1
+
+cleanup:
+  - '*.a'
+  - '*.la'
+  - /include
+  - /lib/cmake
+  - /lib/pkgconfig
+  - /share/man
+  - /share/doc
+
+modules:
+  # ---- libmpv, as in KDE's Haruna player on Flathub (no Lua scripting needed) ----
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Ddemos=false
+    sources:
+      - type: git
+        url: https://github.com/haasn/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+
+  - name: libXpresent
+    buildsystem: autotools
+    sources:
+      - type: archive
+        url: https://xorg.freedesktop.org/archive/individual/lib/libXpresent-1.0.2.tar.xz
+        sha256: 4e5b21b4812206a4b223013606ae31170502c1043038777a1ef8f70c09d37602
+
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.gz
+        sha256: caab4b993dd7be6187c55623b789ed75dddefea6e65938af134637c732fe094a
+
+  - name: uchardet
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_STATIC=0
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    cleanup:
+      - /bin
+    sources:
+      - type: archive
+        url: https://www.freedesktop.org/software/uchardet/releases/uchardet-0.0.8.tar.xz
+        sha256: e97a60cfc00a1c147a674b097bb1422abd9fa78a2d9ce3f3fdcc2e78a34ac5f0
+
+  - name: libmpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dlua=disabled
+      - -Ddebug=false
+      - -Dbuild-date=false
+      - -Dalsa=disabled
+      - -Dmanpage-build=disabled
+    cleanup:
+      - /share/bash-completion
+      - /share/fish
+      - /share/zsh
+      - /share/icons
+      - /share/applications
+    sources:
+      - type: archive
+        url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+        sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
+
+  # ---- Whisper (subtitles from speech): whisper-server + the voice-detection tool,
+  # GPU through Vulkan. ffmpeg comes from the runtime. ----
+  - name: spirv-headers   # build-time only, for whisper.cpp's Vulkan backend
+    buildsystem: cmake-ninja
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.321.0.tar.gz
+        sha256: 5bbea925663d4cd2bab23efad53874f2718248a73dcaf9dd21dff8cb48e602fc
+
+  - name: whisper-cpp
+    buildsystem: simple
+    build-commands:
+      - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+          -DGGML_NATIVE=OFF -DGGML_VULKAN=ON -DWHISPER_BUILD_TESTS=OFF
+          -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=ON -DWHISPER_SDL2=OFF
+      - cmake --build build --target whisper-server whisper-vad-speech-segments
+      - install -Dm755 build/bin/whisper-server ${FLATPAK_DEST}/bin/whisper-server
+      - install -Dm755 build/bin/whisper-vad-speech-segments ${FLATPAK_DEST}/bin/whisper-vad-speech-segments
+      - install -Dm644 LICENSE ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/whisper.cpp/LICENSE
+    sources:
+      - type: archive
+        url: https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.6.tar.gz
+        sha256: 7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445
+
+  # ---- KettlePlayer ----
+  - name: kettleplayer
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DKP_BUILD_TESTS=OFF
+      - -DKP_BUILD_TOOLS=OFF
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - build-flatpak
+          - .flatpak-builder
+          - .devenv
+          - flatpak-repo
+          - .git

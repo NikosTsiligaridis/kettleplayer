@@ -1,0 +1,119 @@
+# On a version tag (v0.1.0 …): build the Flatpak bundle, the AppImage and the
+# .debs, then publish them with SHA256SUMS as a GitHub Release.
+# Branch pushes that touch packaging, and manual runs (Actions → Release → Run
+# workflow), build everything as a dry run and keep the files as workflow
+# artifacts, without publishing.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths:   # not checked for tags
+      - "packaging/**"
+      - "cmake/Packaging.cmake"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        name: Tag must match the CMake project version
+        run: |
+          VERSION="$(sed -n 's/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt | head -1)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME != v$VERSION"; exit 1; }
+          fi
+          grep -q "release version=\"$VERSION\"" packaging/*.metainfo.xml \
+            || { echo "Add <release version=\"$VERSION\"> to the metainfo"; exit 1; }
+
+  deb:
+    timeout-minutes: 30
+    needs: version
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+    container: ubuntu:${{ matrix.ubuntu }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build, test, lint and install-test the .deb
+        run: packaging/debian/build-deb.sh ubuntu${{ matrix.ubuntu }} out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: deb-ubuntu${{ matrix.ubuntu }}
+          path: out/*.deb
+          if-no-files-found: error
+
+  appimage:
+    timeout-minutes: 30
+    needs: version
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the AppImage
+        run: packaging/appimage/build-appimage.sh out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: appimage
+          path: out/*.AppImage
+          if-no-files-found: error
+
+  flatpak:
+    timeout-minutes: 60
+    needs: version
+    runs-on: ubuntu-24.04
+    # Flathub's own CI image (KDE 6.11 SDK + current flatpak-builder) and build action.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.11
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v5
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/io.github.NikosTsiligaridis.KettlePlayer.yml
+          bundle: KettlePlayer-${{ needs.version.outputs.version }}-x86_64.flatpak
+          upload-artifact: false
+          # Folders the manifest's source copy skips.
+          build-dir: build-flatpak
+          repo-dir: flatpak-repo
+          state-dir: .flatpak-builder
+      - uses: actions/upload-artifact@v6
+        with:
+          name: flatpak
+          path: KettlePlayer-${{ needs.version.outputs.version }}-x86_64.flatpak
+          if-no-files-found: error
+
+  release:
+    timeout-minutes: 10
+    needs: [version, deb, appimage, flatpak]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "KettlePlayer ${{ needs.version.outputs.version }}" \
+            --notes "Downloads: Flatpak bundle (any distro), AppImage (Ubuntu 24.04-era distros and newer), .deb for Ubuntu 24.04 and 26.04. See the README for what's in it."

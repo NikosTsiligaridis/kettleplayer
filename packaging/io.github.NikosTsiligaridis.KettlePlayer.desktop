@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KettlePlayer
+GenericName=Media Player
+Comment=Play video and audio files
+Exec=kettleplayer %U
+Icon=kettleplayer
+Terminal=false
+Categories=AudioVideo;Player;Video;
+MimeType=video/x-matroska;video/mp4;video/x-m4v;video/x-msvideo;video/webm;video/quicktime;video/mpeg;video/mp2t;video/x-flv;video/x-ms-wmv;video/ogg;video/3gpp;audio/mpeg;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-wav;audio/mp4;audio/aac;audio/x-matroska;application/x-mpegURL;application/vnd.apple.mpegurl;audio/x-mpegurl;
+Keywords=video;audio;player;movie;media;subtitles;

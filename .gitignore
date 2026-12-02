@@ -1,0 +1,20 @@
+# Build artifacts
+/build/
+*.o
+*.obj
+*.so
+*.a
+
+# Editor / OS cruft
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Locally staged dev headers (tools/stage-devenv.sh)
+/.devenv/
+
+# Flatpak builds
+/build-flatpak/
+/.flatpak-builder/
+/flatpak-repo/

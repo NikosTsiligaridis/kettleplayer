@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.NikosTsiligaridis.KettlePlayer</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>KettlePlayer</name>
+  <summary>Video player with PotPlayer-style controls</summary>
+
+  <developer id="io.github.nikostsiligaridis">
+    <name>Nikos Tsiligaridis</name>
+  </developer>
+
+  <description>
+    <p>
+      A media player for Linux, heavily inspired by PotPlayer. It has the same keyboard
+      shortcuts, a right-click menu that does everything, and the playlist, A-B repeat and
+      subtitle tools PotPlayer users rely on. It plays anything mpv plays.
+    </p>
+    <ul>
+      <li>Hardware-accelerated playback, frame stepping, speed control, A-B repeat and resume</li>
+      <li>Opening one file queues the rest of its folder</li>
+      <li>Subtitles: sync and styling, downloads from OpenSubtitles.com, and generation from
+        speech with Whisper, on your own computer</li>
+      <li>Zoom, rotate, colour controls, screenshots and seek-bar previews</li>
+      <li>Remappable keyboard shortcuts and mouse buttons, presets, media keys</li>
+    </ul>
+    <p>
+      KettlePlayer is an independent project and is not affiliated with or endorsed by the
+      makers of PotPlayer.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.NikosTsiligaridis.KettlePlayer.desktop</launchable>
+  <provides>
+    <binary>kettleplayer</binary>
+  </provides>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Playing a film</caption>
+      <image>https://raw.githubusercontent.com/NikosTsiligaridis/kettleplayer/main/packaging/screenshots/main.png</image>
+    </screenshot>
+  </screenshots>
+
+  <url type="homepage">https://github.com/NikosTsiligaridis/kettleplayer</url>
+  <url type="bugtracker">https://github.com/NikosTsiligaridis/kettleplayer/issues</url>
+  <url type="vcs-browser">https://github.com/NikosTsiligaridis/kettleplayer</url>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+    <category>Player</category>
+  </categories>
+  <keywords>
+    <keyword>video</keyword>
+    <keyword>player</keyword>
+    <keyword>movie</keyword>
+    <keyword>subtitles</keyword>
+    <keyword>mpv</keyword>
+  </keywords>
+
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#f5c518</color>
+    <color type="primary" scheme_preference="dark">#2a2a2a</color>
+  </branding>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.1.1" date="2026-12-02">
+      <description>
+        <ul>
+          <li>A finished file can be played again from the playlist (double-click, Enter or Play).</li>
+          <li>When the last file ends, the player returns to the logo and the seek bar empties.</li>
+          <li>Stop keeps the playlist; Play continues from the stopped file.</li>
+          <li>Enter in the playlist no longer toggles fullscreen.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-02">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

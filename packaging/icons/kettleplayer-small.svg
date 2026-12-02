@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- KettlePlayer mark, tuned for 16–24 px: heavier handle and spout, larger play cut-out -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#1e1e1e"/>
+  <path d="M84 104 C84 40 176 40 176 104" fill="none" stroke="#fae100" stroke-width="24" stroke-linecap="round"/>
+  <path d="M76 140 L28 104 L18 122 L64 184 Z" fill="#fae100"/>
+  <path d="M68 222 H192 Q208 222 206 206 L192 124 Q184 92 130 92 Q76 92 68 124 L54 206 Q52 222 68 222 Z" fill="#fae100"/>
+  <path d="M104 124 L104 192 L162 158 Z" fill="#1e1e1e"/>
+</svg>
