@@ -27,4 +27,16 @@ bool similarNames(const QString& a, const QString& b);
 // Files to queue when `file` is opened under `mode`. Always contains `file`.
 Siblings siblingsFor(const QString& file, FolderMode mode);
 
+struct ExpandedItems {
+    QStringList items;     // what goes into the playlist, in order
+    QStringList skipped;   // given items that aren't video/audio (e.g. notes.txt)
+    bool truncated = false;   // stopped at the file limit
+};
+
+// What to queue for dropped / opened items: video and audio files only.
+// Folders add their media and their subfolders' (files first, natural
+// order, hidden ones skipped); .m3u/.m3u8/.pls are unwrapped into their
+// entries; .cue files and URLs pass through for the engine.
+ExpandedItems expandForPlaylist(const QStringList& items);
+
 } // namespace kp

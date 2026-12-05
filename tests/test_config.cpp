@@ -64,6 +64,12 @@ private slots:
         QCOMPARE(c.seekMouse(), 30);
         c.setSeekMouse(0);
         QCOMPARE(c.seekMouse(), 1);
+        // Dragging the window by the video: on by default, persists.
+        QSettings().remove(QStringLiteral("mouse/dragWindow"));
+        QVERIFY(c.dragWindowByVideo());
+        c.setDragWindowByVideo(false);
+        QVERIFY(!c.dragWindowByVideo());
+        c.setDragWindowByVideo(true);
         QSettings().remove(QStringLiteral("seek/mouse"));
         // Keyframe jumps: off unless chosen.
         QSettings().remove(QStringLiteral("seek/keyframes"));

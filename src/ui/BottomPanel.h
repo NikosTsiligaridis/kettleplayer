@@ -28,6 +28,7 @@ public:
 
 signals:
     void openRequested();
+    void hwdecToggleRequested();   // H/W·S/W badge clicked
     void playlistToggleRequested();
     void controlPanelToggleRequested();
     void subtitleMenuRequested(const QPoint& globalPos);

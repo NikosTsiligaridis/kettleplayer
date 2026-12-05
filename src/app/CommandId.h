@@ -114,6 +114,7 @@ enum class Command {
     FlipHorizontal,      // Ctrl+Z
     FlipVertical,        // Ctrl+P
     CycleDeinterlace,    // Ctrl+I
+    ToggleHwdec,         // H/W·S/W badge click; unbound by default
 
     // Color controls
     BrightnessDown,      // W
@@ -222,6 +223,7 @@ inline const QHash<QString, Command>& commandTokens() {
         {"flip-horizontal", Command::FlipHorizontal},
         {"flip-vertical", Command::FlipVertical},
         {"cycle-deinterlace", Command::CycleDeinterlace},
+        {"toggle-hwdec", Command::ToggleHwdec},
         {"brightness-down", Command::BrightnessDown},
         {"brightness-up", Command::BrightnessUp},
         {"contrast-down", Command::ContrastDown},

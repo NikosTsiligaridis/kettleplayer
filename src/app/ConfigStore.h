@@ -35,6 +35,9 @@ public:
     bool seekThumbnails() const;      // seek-bar previews (default on)
     void setSeekThumbnails(bool on);
 
+    bool dragWindowByVideo() const;   // hold-and-drag on the video moves the window (default on)
+    void setDragWindowByVideo(bool on);
+
     bool preventScreensaver() const;  // keep the screen awake while playing (default on)
     void setPreventScreensaver(bool on);
 

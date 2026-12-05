@@ -69,6 +69,8 @@ BottomPanel::BottomPanel(MpvWidget* mpv, PlayerController* player, QWidget* pare
     m_time->setFont(tf);
 
     m_hwBadge = makeBadge();
+    m_hwBadge->setCursor(Qt::PointingHandCursor);   // PotPlayer: click switches H/W ↔ S/W
+    m_hwBadge->installEventFilter(this);
     m_vcodecBadge = makeBadge();
     m_acodecBadge = makeBadge();
     m_chanBadge = makeBadge();
@@ -221,9 +223,9 @@ void BottomPanel::onProperty(const QString& name, const QVariant& v) {
         m_hw = hw.isEmpty() ? QString() : (hw == QLatin1String("no") ? QStringLiteral("S/W")
                                                                      : QStringLiteral("H/W"));
         if (!hw.isEmpty() && hw != QLatin1String("no"))
-            m_hwBadge->setToolTip(tr("Hardware decoding: %1").arg(hw));
+            m_hwBadge->setToolTip(tr("Hardware decoding: %1 · click for software").arg(hw));
         else
-            m_hwBadge->setToolTip(tr("Software decoding"));
+            m_hwBadge->setToolTip(tr("Software decoding · click for hardware"));
         updateBadges();
     } else if (name == QLatin1String("video-format")) {
         m_vcodec = v.toString().toUpper();
@@ -297,6 +299,11 @@ bool BottomPanel::eventFilter(QObject* obj, QEvent* e) {
     if (obj == m_time && e->type() == QEvent::MouseButtonPress) {
         m_showRemaining = !m_showRemaining;
         updateTime();
+        return true;
+    }
+    if (obj == m_hwBadge && e->type() == QEvent::MouseButtonPress
+        && static_cast<QMouseEvent*>(e)->button() == Qt::LeftButton) {
+        emit hwdecToggleRequested();
         return true;
     }
     return QWidget::eventFilter(obj, e);

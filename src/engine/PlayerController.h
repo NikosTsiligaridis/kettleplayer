@@ -105,6 +105,12 @@ public:
     void toggleFlip(bool horizontal);
     void cycleDeinterlace();
 
+    // Hardware ↔ software decoding, live, for this session (the H/W·S/W
+    // badge). `hwMode` is the mode to use for hardware ("auto-safe" if "no").
+    void toggleHwdec(const QString& hwMode);
+    // Decoding in hardware now; with no video, whether hardware is requested.
+    bool hardwareDecoding() const;
+
     // Audio output device. Name from mpv's audio-device-list.
     void setAudioDevice(const QString& name, const QString& description);
 
@@ -157,6 +163,8 @@ private:
     RepeatMode m_repeat = RepeatMode::Off;
     bool m_shuffle = false;
     bool stepFromIdle(int dir);
+    void reportHwdec();
+    bool m_hwdecPending = false;   // waiting to tell whether hardware took over
     void setCurrentPath(const QString& newPath);
     int m_lastIndex = 0;   // playlist entry that played last (for Play after Stop)
 

@@ -59,6 +59,7 @@ private:
     QSpinBox* m_seekLarge = nullptr;
     QSpinBox* m_seekMouse = nullptr;
     QCheckBox* m_seekKeyframes = nullptr;
+    QCheckBox* m_dragWindow = nullptr;
     QComboBox* m_hwdec = nullptr;
     QDoubleSpinBox* m_subScale = nullptr;
     QLineEdit* m_subLangs = nullptr;

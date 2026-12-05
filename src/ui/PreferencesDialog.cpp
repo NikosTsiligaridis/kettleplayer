@@ -170,8 +170,13 @@ QWidget* PreferencesDialog::buildMouse() {
         f->addRow(i.label + QLatin1Char(':'), combo);
     }
     v->addLayout(f);
+    m_dragWindow = new QCheckBox(tr("Drag the window by holding the video"), w);
+    m_dragWindow->setToolTip(tr("Hold the left button on the video and move the mouse "
+                                "(not in fullscreen or when maximized)"));
+    v->addWidget(m_dragWindow);
     auto* reset = new QPushButton(tr("Reset to Defaults"), w);
     connect(reset, &QPushButton::clicked, this, [this] {
+        m_dragWindow->setChecked(true);
         const auto& slots_ = mouseSlots();
         for (int i = 0; i < slots_.size(); ++i)
             m_mouseCombos[i]->setCurrentIndex(std::max(0, m_mouseCombos[i]->findData(slots_[i].defaultToken)));
@@ -283,6 +288,7 @@ void PreferencesDialog::load() {
     m_seekLarge->setValue(m_config->seekLarge());
     m_seekMouse->setValue(m_config->seekMouse());
     m_seekKeyframes->setChecked(m_config->seekKeyframes());
+    m_dragWindow->setChecked(m_config->dragWindowByVideo());
     m_hwdec->setCurrentText(m_config->hwdecMode());
     m_subScale->setValue(m_config->defaultSubScale());
     m_subLangs->setText(m_config->subtitleLanguages().join(QStringLiteral(", ")));
@@ -305,6 +311,7 @@ void PreferencesDialog::apply() {
     m_config->setSeekSteps(m_seekSmall->value(), m_seekMed->value(), m_seekLarge->value());
     m_config->setSeekMouse(m_seekMouse->value());
     m_config->setSeekKeyframes(m_seekKeyframes->isChecked());
+    m_config->setDragWindowByVideo(m_dragWindow->isChecked());
     m_config->setHwdecMode(m_hwdec->currentText());
     m_config->setDefaultSubScale(m_subScale->value());
     m_config->setSubtitleLanguages(m_subLangs->text().split(QLatin1Char(','), Qt::SkipEmptyParts));

@@ -2,6 +2,8 @@
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QFile>
+#include <QDir>
+#include <QUrl>
 #include "app/FolderScan.h"
 
 using namespace kp;
@@ -58,6 +60,72 @@ private slots:
         const Siblings u = siblingsFor("https://example.com/v.mp4", FolderMode::Similar);
         QCOMPARE(u.files.size(), 1);
         QCOMPARE(u.index, 0);
+    }
+
+    static void mkdir(const QString& path) { QVERIFY(QDir().mkpath(path)); }
+    static void write(const QString& path, const QByteArray& data) {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    }
+
+    void expandSkipsNonMedia() {
+        QTemporaryDir d;
+        touch(d.path(), "notes.txt"); touch(d.path(), "clip.mkv");
+        const ExpandedItems e = expandForPlaylist({d.path() + "/notes.txt", d.path() + "/clip.mkv",
+                                                  "https://example.com/live.m3u8"});
+        QCOMPARE(e.items, QStringList({d.path() + "/clip.mkv", "https://example.com/live.m3u8"}));
+        QCOMPARE(e.skipped, QStringList({d.path() + "/notes.txt"}));
+        QVERIFY(expandForPlaylist({d.path() + "/notes.txt"}).items.isEmpty());
+    }
+
+    void expandFolderRecursiveNatural() {
+        QTemporaryDir d;
+        const QString r = d.path() + "/Show";
+        mkdir(r + "/Season 10"); mkdir(r + "/Season 2"); mkdir(r + "/.hidden");
+        for (const char* n : {"ep10.mkv", "ep2.mkv", "cover.jpg", "info.nfo", "list.m3u", "a.cue"})
+            touch(r, n);
+        touch(r + "/Season 2", "s2e1.mp4");
+        touch(r + "/Season 10", "s10e1.mp4");
+        touch(r + "/Season 10", "theme.flac");
+        touch(r + "/.hidden", "secret.mkv");
+        touch(r, ".trailer.mkv");
+        const ExpandedItems e = expandForPlaylist({r});
+        QCOMPARE(e.items, QStringList({r + "/ep2.mkv", r + "/ep10.mkv",
+                                       r + "/Season 2/s2e1.mp4",
+                                       r + "/Season 10/s10e1.mp4", r + "/Season 10/theme.flac"}));
+        QVERIFY(e.skipped.isEmpty());   // folder contents are filtered silently
+        QVERIFY(!e.truncated);
+    }
+
+    void expandPlaylistFiles() {
+        QTemporaryDir d;
+        mkdir(d.path() + "/media");
+        touch(d.path() + "/media", "b.mp4");
+        write(d.path() + "/list.m3u8",
+              "\xEF\xBB\xBF#EXTM3U\n#EXTINF:1,A\nmedia/b.mp4\r\n\nhttp://x.org/s.ts\n"
+              "media\\b.mp4\nreadme.txt\n");
+        write(d.path() + "/list.pls", "[playlist]\nFile2=two.mp3\nFile1=/abs/one.mp3\nNumberOfEntries=2\n");
+        const ExpandedItems m = expandForPlaylist({d.path() + "/list.m3u8"});
+        QCOMPARE(m.items, QStringList({d.path() + "/media/b.mp4", "http://x.org/s.ts",
+                                       d.path() + "/media/b.mp4"}));
+        QVERIFY(m.skipped.isEmpty());   // entries aren't reported, only what was dropped
+        const ExpandedItems p = expandForPlaylist({d.path() + "/list.pls"});
+        QCOMPARE(p.items, QStringList({"/abs/one.mp3", d.path() + "/two.mp3"}));
+    }
+
+    void expandSymlinkLoopTerminates() {
+        QTemporaryDir d;
+        touch(d.path(), "a.mkv");
+        QVERIFY(QFile::link(d.path(), d.path() + "/loop"));
+        QCOMPARE(expandForPlaylist({d.path()}).items, QStringList({d.path() + "/a.mkv"}));
+    }
+
+    void expandFileUrl() {
+        QTemporaryDir d;
+        touch(d.path(), "my clip.mkv");
+        const QString url = QUrl::fromLocalFile(d.path() + "/my clip.mkv").toString();
+        QCOMPARE(expandForPlaylist({url}).items, QStringList({d.path() + "/my clip.mkv"}));
     }
 };
 

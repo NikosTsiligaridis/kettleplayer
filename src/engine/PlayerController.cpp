@@ -4,6 +4,7 @@
 #include "app/PlaylistOps.h"
 
 #include <QFileInfo>
+#include <QTimer>
 #include <QUrl>
 #include <cmath>
 
@@ -425,6 +426,46 @@ void PlayerController::cycleDeinterlace() {
              : next == QLatin1String("yes") ? tr("Deinterlace: on") : tr("Deinterlace: off"));
 }
 
+bool PlayerController::hardwareDecoding() const {
+    const QString cur = hwdecCurrent();   // empty while no video is decoded
+    if (!cur.isEmpty())
+        return cur != QLatin1String("no");
+    return m_mpv->property(QStringLiteral("hwdec")).toString() != QLatin1String("no");
+}
+
+void PlayerController::toggleHwdec(const QString& hwMode) {
+    const bool video = !hwdecCurrent().isEmpty();
+    if (hardwareDecoding()) {
+        m_hwdecPending = false;
+        m_mpv->setProperty(QStringLiteral("hwdec"), QStringLiteral("no"));
+        emit osd(tr("Software decoding"));
+        return;
+    }
+    const QString mode = hwMode.isEmpty() || hwMode == QLatin1String("no")
+                             ? QStringLiteral("auto-safe") : hwMode;
+    m_mpv->setProperty(QStringLiteral("hwdec"), mode);   // mpv swaps the decoder in place
+    if (!video) {
+        emit osd(tr("Hardware decoding on"));
+        return;
+    }
+    // Success shows up as a hwdec-current change; no change means no
+    // hardware decoder took the video.
+    m_hwdecPending = true;
+    QTimer::singleShot(1500, this, [this] {
+        if (m_hwdecPending)
+            reportHwdec();
+    });
+}
+
+void PlayerController::reportHwdec() {
+    m_hwdecPending = false;
+    const QString cur = hwdecCurrent();
+    if (cur.isEmpty() || cur == QLatin1String("no"))
+        emit osd(tr("Hardware decoding unavailable for this video, using software"), 3000);
+    else
+        emit osd(tr("Hardware decoding: %1").arg(cur));
+}
+
 void PlayerController::setAudioDevice(const QString& name, const QString& description) {
     m_mpv->setProperty(QStringLiteral("audio-device"), name);
     emit osd(tr("Audio output: %1").arg(description.isEmpty() ? name : description));
@@ -447,7 +488,11 @@ QString PlayerController::mediaTitle() const { return m_mpv->property(QStringLit
 QString PlayerController::hwdecCurrent() const { return m_mpv->property(QStringLiteral("hwdec-current")).toString(); }
 
 void PlayerController::onPropertyChanged(const QString& name, const QVariant& value) {
-    if (name == QLatin1String("pause")) {
+    if (name == QLatin1String("hwdec-current")) {
+        const QString hw = value.toString();
+        if (m_hwdecPending && !hw.isEmpty() && hw != QLatin1String("no"))
+            reportHwdec();
+    } else if (name == QLatin1String("pause")) {
         emit playStateChanged(value.toBool());
     } else if (name == QLatin1String("time-pos")) {
         const double pos = value.toDouble();

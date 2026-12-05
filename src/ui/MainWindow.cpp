@@ -179,6 +179,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     // ---- bottom panel actions ----
     connect(m_bottom, &BottomPanel::openRequested, this, &MainWindow::openFilesDialog);
+    connect(m_bottom, &BottomPanel::hwdecToggleRequested, this,
+            [this] { m_player->toggleHwdec(m_config.hwdecMode()); });
     connect(m_bottom, &BottomPanel::playlistToggleRequested, this, &MainWindow::togglePlaylist);
     connect(m_bottom, &BottomPanel::controlPanelToggleRequested, this,
             &MainWindow::toggleControlPanel);
@@ -450,6 +452,7 @@ void MainWindow::registerCommands() {
     d->registerHandler(Command::FlipHorizontal, [p] { p->toggleFlip(true); });
     d->registerHandler(Command::FlipVertical, [p] { p->toggleFlip(false); });
     d->registerHandler(Command::CycleDeinterlace, [p] { p->cycleDeinterlace(); });
+    d->registerHandler(Command::ToggleHwdec, [this] { m_player->toggleHwdec(m_config.hwdecMode()); });
 
     d->registerHandler(Command::BrightnessDown, [p] { p->adjustColor(QStringLiteral("brightness"), -1); });
     d->registerHandler(Command::BrightnessUp, [p] { p->adjustColor(QStringLiteral("brightness"), +1); });
@@ -504,7 +507,7 @@ void MainWindow::applyCli(const CliOptions& opts) {
         } else {
             if (!intro.isEmpty())
                 m_player->open({intro});
-            m_player->open(opts.content, mode);
+            m_player->open(playableItems(opts.content), mode);
         }
         m_lastContent = opts.content;
     } else if (!intro.isEmpty()) {
@@ -694,16 +697,47 @@ void MainWindow::updateTitle() {
 void MainWindow::openUserContent(const QStringList& items, const QString& intro) {
     if (items.isEmpty())
         return;
-    m_lastContent = items;
     const auto mode = static_cast<FolderMode>(m_config.folderMode());
-    if (items.size() == 1 && mode != FolderMode::SelectedOnly && QFileInfo(items.first()).isFile()) {
+    if (items.size() == 1 && mode != FolderMode::SelectedOnly && QFileInfo(items.first()).isFile()
+        && mediaCategory(items.first()) != 0) {
+        m_lastContent = items;
         Siblings s = siblingsFor(items.first(), mode);
         if (!intro.isEmpty())
             s.files.insert(s.index, intro);   // plays first, the opened file next
         m_player->openWithSiblings(s);
         return;
     }
-    m_player->open(intro.isEmpty() ? items : QStringList{intro} + items);
+    const QStringList playable = playableItems(items);
+    if (playable.isEmpty()) {             // nothing to play: leave playback alone
+        if (!intro.isEmpty())
+            m_player->open({intro});
+        return;
+    }
+    m_lastContent = items;
+    m_player->open(intro.isEmpty() ? playable : QStringList{intro} + playable);
+}
+
+QStringList MainWindow::playableItems(const QStringList& items) {
+    const ExpandedItems e = expandForPlaylist(items);
+    const auto name = [](const QString& p) {
+        const QFileInfo fi(p);
+        return fi.fileName().isEmpty() ? p : fi.fileName();
+    };
+    if (e.items.isEmpty()) {
+        if (items.size() == 1 && QFileInfo(items.first()).isDir())
+            m_osd->showMessage(tr("No video or audio files in “%1”").arg(name(items.first())), 3000);
+        else if (e.skipped.size() == 1)
+            m_osd->showMessage(tr("“%1” isn't a video or audio file").arg(name(e.skipped.first())), 3000);
+        else
+            m_osd->showMessage(tr("Nothing to play: no video or audio files"), 3000);
+    } else if (e.truncated) {
+        m_osd->showMessage(tr("Added the first %1 files only").arg(e.items.size()), 3000);
+    } else if (e.skipped.size() == 1) {
+        m_osd->showMessage(tr("Skipped “%1”: not a video or audio file").arg(name(e.skipped.first())), 3000);
+    } else if (e.skipped.size() > 1) {
+        m_osd->showMessage(tr("Skipped %1 files that aren't video or audio").arg(e.skipped.size()), 3000);
+    }
+    return e.items;
 }
 
 bool MainWindow::currentHasNoVideo() const {
@@ -743,10 +777,8 @@ void MainWindow::openFolderDialog() {
     const QString dir = QFileDialog::getExistingDirectory(
         this, tr("Open Folder"),
         QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
-    if (!dir.isEmpty()) {
-        m_player->open({dir});
-        m_lastContent = {dir};
-    }
+    if (!dir.isEmpty())
+        openUserContent({dir});
 }
 
 void MainWindow::openUrlDialog() {
@@ -909,7 +941,7 @@ void MainWindow::downloadWhisperModels(QList<WhisperModel> models) {
 
 void MainWindow::reopenLast() {
     if (!m_lastContent.isEmpty())
-        m_player->open(m_lastContent);
+        m_player->open(playableItems(m_lastContent));
 }
 
 void MainWindow::applyPreset(const QString& name) {
@@ -950,6 +982,7 @@ void MainWindow::applySettings() {
     for (const MouseSlotInfo& i : mouseSlots())
         m_mouseActions.insert(int(i.slot), m_config.mouseAction(i.slot));
     m_mouseSeek = m_config.seekMouse();
+    m_dragWindow = m_config.dragWindowByVideo();
     m_player->setKeyframeSeek(m_config.seekKeyframes());
     m_player->setSeekSteps(m_config.seekSmall(), m_config.seekMedium(), m_config.seekLarge());
     m_inhibitor->setEnabled(m_config.preventScreensaver());
@@ -1232,6 +1265,10 @@ void MainWindow::showContextMenu(const QPoint& globalPos) {
     video->addSeparator();
     video->addAction(tr("Cycle Aspect Ratio\tCtrl+F6"), this, [this] { m_player->cycleAspect(); });
     video->addAction(tr("Deinterlace: Auto / On / Off\tCtrl+I"), this, [this] { m_player->cycleDeinterlace(); });
+    QAction* hw = video->addAction(tr("Hardware Decoding"), this,
+                                   [this] { m_player->toggleHwdec(m_config.hwdecMode()); });
+    hw->setCheckable(true);
+    hw->setChecked(m_player->hardwareDecoding());
     QMenu* audio = menu.addMenu(tr("Audio"));
     QMenu* dev = audio->addMenu(tr("Output Device"));
     const QString curDev = m_mpv->property(QStringLiteral("audio-device")).toString();
@@ -1504,9 +1541,20 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* event) {
         case QEvent::Resize:
             positionOverlays();
             break;
-        case QEvent::MouseMove:
+        case QEvent::MouseMove: {
             revealControls();
+            // PotPlayer: hold the left button on the video and move = move the window.
+            auto* me = static_cast<QMouseEvent*>(event);
+            if (m_dragWindow && m_pressButton == Qt::LeftButton && (me->buttons() & Qt::LeftButton)
+                && !isFullScreen() && !isMaximized() && windowHandle()
+                && (me->globalPosition().toPoint() - m_pressPos).manhattanLength()
+                       > QApplication::startDragDistance()) {
+                m_pressButton = Qt::NoButton;   // the release (if any) is no click
+                windowHandle()->startSystemMove();
+                return true;
+            }
             break;
+        }
         case QEvent::MouseButtonPress: {
             if (QWidget* f = QApplication::focusWidget(); f && f != this)
                 f->clearFocus();            // clicking the video gives the keys back to the player
@@ -1575,8 +1623,10 @@ void MainWindow::dropEvent(QDropEvent* e) {
     if (e->mimeData()->hasUrls()) {
         for (const QUrl& u : e->mimeData()->urls())
             items << (u.isLocalFile() ? u.toLocalFile() : u.toString());
-    } else if (e->mimeData()->hasText()) {
-        items << e->mimeData()->text();
+    } else if (e->mimeData()->hasText()) {   // e.g. a link dragged from a browser
+        for (const QString& line : e->mimeData()->text().split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+            if (!line.trimmed().isEmpty())
+                items << line.trimmed();
     }
     if (items.isEmpty())
         return;

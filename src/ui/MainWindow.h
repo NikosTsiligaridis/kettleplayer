@@ -74,6 +74,9 @@ private:
     void registerCommands();
     // `intro` (the first-run sound) is queued right before the opened file.
     void openUserContent(const QStringList& items, const QString& intro = QString());
+    // Video/audio to queue for `items` (folders and playlists expanded);
+    // tells the user what was skipped. Empty: nothing playable.
+    QStringList playableItems(const QStringList& items);
     QString prepareIntro();   // copies the bundled intro to the data folder
     void openFilesDialog();
     void openFolderDialog();
@@ -165,6 +168,7 @@ private:
     Qt::MouseButton m_pressButton = Qt::NoButton;
     bool m_skipRelease = false;             // release that ends a double-click
     int m_wheelAccX = 0, m_wheelAccY = 0;   // touchpads send small steps
+    bool m_dragWindow = true;               // hold-and-drag on the video moves the window
     int m_mouseSeek = 5;                    // seconds per mouse seek action
     QString m_titleOverride;
     QStringList m_lastContent;

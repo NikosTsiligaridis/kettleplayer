@@ -67,6 +67,15 @@ void ConfigStore::setSeekThumbnails(bool on) {
     QSettings s; s.setValue(QStringLiteral("ui/seekThumbnails"), on);
 }
 
+bool ConfigStore::dragWindowByVideo() const {
+    QSettings s;
+    return s.value(QStringLiteral("mouse/dragWindow"), true).toBool();
+}
+void ConfigStore::setDragWindowByVideo(bool on) {
+    QSettings s;
+    s.setValue(QStringLiteral("mouse/dragWindow"), on);
+}
+
 bool ConfigStore::preventScreensaver() const {
     QSettings s;
     return s.value(QStringLiteral("playback/preventScreensaver"), true).toBool();
