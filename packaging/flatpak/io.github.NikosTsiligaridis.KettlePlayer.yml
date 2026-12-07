@@ -15,7 +15,7 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio
   # GPU: OpenGL rendering, VA-API, and NVDEC/Vulkan on NVIDIA (needs /dev/nvidia*).
-  - --device=all
+  - --device=dri
   # Subtitle download (OpenSubtitles), Whisper model download, network streams.
   - --share=network
   # A media player: open files anywhere, save subtitles next to the video, save playlists.

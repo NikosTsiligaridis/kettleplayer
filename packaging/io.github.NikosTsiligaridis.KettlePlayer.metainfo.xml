@@ -77,6 +77,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.2.0" date="2026-12-08">
+      <description>
+        <ul>
+          <li>Dropped folders, F2 and command-line folders add only video and audio files, subfolders included. Playlist files are opened as their entries.</li>
+          <li>Click the H/W badge to switch between hardware and software decoding.</li>
+          <li>Drag the window by the video (Preferences → Mouse, on by default).</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-12-02">
       <description>
         <ul>
